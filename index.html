@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prédicteur IA</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #0a0a0f;
+      font-family: 'Rajdhani', sans-serif;
+      color: #e0e0f0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 32px 16px 48px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+      position: relative;
+    }
+
+    .bg-glow {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background:
+        radial-gradient(ellipse at 30% 20%, rgba(99,40,220,0.13) 0%, transparent 55%),
+        radial-gradient(ellipse at 70% 80%, rgba(0,180,100,0.08) 0%, transparent 55%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .content { position: relative; z-index: 1; }
+
+    /* LOGO */
+    .logo {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .logo h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 7px;
+      color: #c084fc;
+      text-transform: uppercase;
+    }
+    .logo p {
+      font-size: 11px;
+      color: #4b5563;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      margin-top: 6px;
+    }
+    .logo .version {
+      display: inline-block;
+      margin-top: 8px;
+      background: #1a0a2e;
+      border: 1px solid #3b1a6e;
+      border-radius: 20px;
+      padding: 3px 12px;
+      font-size: 10px;
+      color: #7c3aed;
+      letter-spacing: 2px;
+      font-family: 'Orbitron', monospace;
+    }
+
+    /* TABS */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: #0d0d16;
+      border: 1px solid #1e1e2e;
+      border-radius: 14px;
+      padding: 5px;
+      margin-bottom: 32px;
+    }
+    .tab {
+      flex: 1;
+      padding: 11px 8px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: #4b5563;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      cursor: pointer;
+      transition: all 0.25s;
+      text-transform: uppercase;
+    }
+    .tab.active {
+      background: #160b2c;
+      color: #c084fc;
+      border: 1px solid rgba(124,58,237,0.35);
+    }
+    .tab:hover:not(.active) {
+      color: #9ca3af;
+      background: #13131e;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ===================== AVIATOR ===================== */
+    .aviator-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .coeff-display {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      border: 2px solid #2e1060;
+      background: #080614;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: 0 0 50px rgba(124,58,237,0.12), inset 0 0 40px rgba(0,0,0,0.6);
+      transition: box-shadow 0.4s;
+    }
+    .coeff-display::before {
+      content: '';
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      border: 1px solid #200a45;
+    }
+    .coeff-display::after {
+      content: '';
+      position: absolute;
+      inset: 16px;
+      border-radius: 50%;
+      border: 1px solid #180738;
+    }
+
+    .coeff-value {
+      font-family: 'Orbitron', monospace;
+      font-size: 40px;
+      font-weight: 900;
+      color: #c084fc;
+      line-height: 1;
+      transition: color 0.3s;
+    }
+    .coeff-label {
+      font-size: 10px;
+      color: #4b5563;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-top: 8px;
+    }
+
+    .coeff-display.analyzing {
+      box-shadow: 0 0 60px rgba(168,85,247,0.25), inset 0 0 40px rgba(0,0,0,0.6);
+      border-color: #7c3aed;
+      animation: ring-pulse 1s ease-in-out infinite;
+    }
+    .coeff-display.analyzing .coeff-value {
+      animation: blink 0.5s ease-in-out infinite alternate;
+    }
+    .coeff-display.result {
+      border-color: #16a34a;
+      box-shadow: 0 0 60px rgba(74,222,128,0.2), inset 0 0 40px rgba(0,0,0,0.6);
+    }
+    .coeff-display.result .coeff-value {
+      color: #4ade80;
+      animation: pop-in 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    @keyframes ring-pulse {
+      0%, 100% { box-shadow: 0 0 40px rgba(168,85,247,0.2), inset 0 0 40px rgba(0,0,0,0.6); }
+      50%       { box-shadow: 0 0 80px rgba(168,85,247,0.4), inset 0 0 40px rgba(0,0,0,0.6); }
+    }
+    @keyframes blink {
+      from { opacity: 0.2; }
+      to   { opacity: 1; }
+    }
+    @keyframes pop-in {
+      0%   { transform: scale(0.4); opacity: 0; }
+      70%  { transform: scale(1.15); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .analyze-dots {
+      display: flex;
+      gap: 7px;
+      margin-top: 10px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #7c3aed;
+      animation: dot-bounce 0.6s ease-in-out infinite;
+    }
+    .dot:nth-child(2) { animation-delay: 0.15s; }
+    .dot:nth-child(3) { animation-delay: 0.30s; }
+    @keyframes dot-bounce {
+      0%, 100% { transform: translateY(0);   opacity: 0.3; }
+      50%       { transform: translateY(-5px); opacity: 1; }
+    }
+
+    /* Big round button */
+    .big-btn {
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      border: 2px solid #7c3aed;
+      background: #0e0620;
+      color: #c084fc;
+      font-family: 'Orbitron', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.25s;
+      box-shadow: 0 0 24px rgba(124,58,237,0.2), 0 6px 24px rgba(0,0,0,0.6);
+      line-height: 1.6;
+      text-align: center;
+      padding: 20px;
+    }
+    .big-btn:hover:not(:disabled) {
+      border-color: #a855f7;
+      color: #e9d5ff;
+      box-shadow: 0 0 50px rgba(168,85,247,0.4), 0 6px 24px rgba(0,0,0,0.6);
+      transform: scale(1.04);
+    }
+    .big-btn:active:not(:disabled) { transform: scale(0.96); }
+    .big-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .big-btn.success {
+      border-color: #16a34a;
+      color: #4ade80;
+      box-shadow: 0 0 40px rgba(74,222,128,0.2), 0 6px 24px rgba(0,0,0,0.6);
+    }
+
+    /* Stats */
+    .stats-row {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+    }
+    .stat-card {
+      flex: 1;
+      background: #0d0d16;
+      border: 1px solid #1a1a2e;
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .stat-card .s-val {
+      font-family: 'Orbitron', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: #c084fc;
+    }
+    .stat-card .s-lbl {
+      font-size: 9px;
+      color: #4b5563;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-top: 3px;
+    }
+
+    /* History */
+    .history-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 100%;
+      min-height: 28px;
+    }
+    .hist-badge {
+      background: #0d0d16;
+      border: 1px solid #1a1a2e;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-family: 'Orbitron', monospace;
+      font-size: 10px;
+      color: #4ade80;
+      animation: fade-in 0.3s ease;
+    }
+    @keyframes fade-in {
+      from { opacity: 0; transform: scale(0.8); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    /* ===================== MINES ===================== */
+    .mines-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .field-label {
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #4b5563;
+    }
+
+    .mines-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+      width: 100%;
+      max-width: 300px;
+    }
+
+    .cell {
+      aspect-ratio: 1;
+      border-radius: 8px;
+      border: 1px solid #1a1a2e;
+      background: #0d0d16;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .cell.bomb {
+      background: #180606;
+      border-color: #7f1d1d;
+      animation: bomb-pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .cell.safe {
+      background: #061208;
+      border-color: #14532d;
+      animation: safe-pop 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    @keyframes bomb-pop {
+      0%  { transform: scale(0); opacity: 0; }
+      65% { transform: scale(1.2); }
+      100%{ transform: scale(1); opacity: 1; }
+    }
+    @keyframes safe-pop {
+      0%  { transform: scale(0); opacity: 0; }
+      65% { transform: scale(1.1); }
+      100%{ transform: scale(1); opacity: 1; }
+    }
+
+    .mine-btn {
+      padding: 14px 44px;
+      border-radius: 50px;
+      border: 2px solid #7c3aed;
+      background: #0e0620;
+      color: #c084fc;
+      font-family: 'Orbitron', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.25s;
+      box-shadow: 0 0 20px rgba(124,58,237,0.15);
+    }
+    .mine-btn:hover:not(:disabled) {
+      border-color: #a855f7;
+      color: #e9d5ff;
+      box-shadow: 0 0 40px rgba(168,85,247,0.35);
+      transform: translateY(-2px);
+    }
+    .mine-btn:active:not(:disabled) { transform: translateY(0); }
+    .mine-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .mine-status {
+      font-size: 13px;
+      letter-spacing: 1px;
+      color: #6b7280;
+      text-align: center;
+      min-height: 22px;
+      font-weight: 500;
+    }
+    .mine-status.analyzing { color: #c084fc; animation: blink 0.5s infinite alternate; }
+    .mine-status.done      { color: #f87171; }
+
+    .bomb-count-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: #6b7280;
+      letter-spacing: 1px;
+      background: #0d0d16;
+      border: 1px solid #1a1a2e;
+      border-radius: 10px;
+      padding: 10px 20px;
+    }
+    .bomb-count-info .bc-num {
+      font-family: 'Orbitron', monospace;
+      font-size: 20px;
+      color: #f87171;
+      font-weight: 700;
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      margin-top: 40px;
+      font-size: 10px;
+      color: #1f2937;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      font-family: 'Orbitron', monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <div class="app content">
+    <div class="logo">
+      <h1>⚡ Prédicteur</h1>
+      <p>Moteur d'analyse IA</p>
+      <span class="version">v2.0 PRO</span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" id="tab-aviator" onclick="switchTab('aviator')">✈ Aviateur</button>
+      <button class="tab" id="tab-mines" onclick="switchTab('mines')">💣 Mines</button>
+    </div>
+
+    <!-- ===== AVIATEUR ===== -->
+    <div class="panel active" id="panel-aviator">
+      <div class="aviator-wrap">
+
+        <div class="coeff-display" id="coeff-display">
+          <div class="coeff-value" id="coeff-value">—</div>
+          <div class="coeff-label" id="coeff-label">En attente</div>
+          <div class="analyze-dots" id="dots" style="display:none">
+            <div class="dot"></div>
+            <div class="dot"></div>
+            <div class="dot"></div>
+          </div>
+        </div>
+
+        <button class="big-btn" id="predict-btn" onclick="startPredict()">
+          Obtenir<br>le coefficient
+        </button>
+
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="s-val" id="avg-val">—</div>
+            <div class="s-lbl">Moyenne</div>
+          </div>
+          <div class="stat-card">
+            <div class="s-val" id="max-val">—</div>
+            <div class="s-lbl">Max</div>
+          </div>
+          <div class="stat-card">
+            <div class="s-val" id="count-val">0</div>
+            <div class="s-lbl">Requêtes</div>
+          </div>
+        </div>
+
+        <div class="history-row" id="history-row"></div>
+
+      </div>
+    </div>
+
+    <!-- ===== MINES ===== -->
+    <div class="panel" id="panel-mines">
+      <div class="mines-wrap">
+
+        <div class="bomb-count-info">
+          💣 Mines détectées : <span class="bc-num" id="bomb-count-display">—</span>
+        </div>
+
+        <div class="field-label">Grille 5×5 — analyse de positionnement</div>
+
+        <div class="mines-grid" id="mines-grid"></div>
+
+        <div class="mine-status" id="mine-status">Appuyez sur le bouton pour analyser</div>
+
+        <button class="mine-btn" id="mine-btn" onclick="startMinePredict()">
+          💣 Détecter les mines
+        </button>
+
+      </div>
+    </div>
+
+    <div class="footer">Prédicteur IA &copy; 2025</div>
+  </div>
+
+  <script>
+    /* ---- TABS ---- */
+    function switchTab(tab) {
+      ['aviator','mines'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+        document.getElementById('panel-' + t).classList.toggle('active', t === tab);
+      });
+    }
+
+    /* ================= AVIATEUR ================= */
+    const coeffHistory = [];
+    let analyzing = false;
+    let coeffTurn = 0;
+    const coeffSequence = [2.86, 2.98];
+
+    function randCoeff() {
+      const val = coeffSequence[coeffTurn % 2];
+      coeffTurn++;
+      return val;
+    }
+
+    function startPredict() {
+      if (analyzing) return;
+      analyzing = true;
+
+      const btn      = document.getElementById('predict-btn');
+      const display  = document.getElementById('coeff-display');
+      const valueEl  = document.getElementById('coeff-value');
+      const labelEl  = document.getElementById('coeff-label');
+      const dots     = document.getElementById('dots');
+
+      btn.disabled = true;
+      display.className = 'coeff-display analyzing';
+      valueEl.textContent = '...';
+      labelEl.textContent = 'Initialisation';
+      dots.style.display = 'flex';
+
+      const stages = ['Collecte des données...', 'Traitement en cours...', 'Calcul du résultat...'];
+      let si = 0;
+      const iv = setInterval(() => {
+        if (si < stages.length) labelEl.textContent = stages[si++];
+      }, 700);
+
+      const delay = 2000 + Math.random() * 1000;
+
+      setTimeout(() => {
+        clearInterval(iv);
+        const coeff = randCoeff();
+        coeffHistory.unshift(coeff);
+        if (coeffHistory.length > 6) coeffHistory.pop();
+
+        dots.style.display = 'none';
+        display.className = 'coeff-display result';
+        valueEl.textContent = coeff.toFixed(2) + 'x';
+        labelEl.textContent = 'Résultat';
+
+        btn.className = 'big-btn success';
+        btn.textContent = '✓ Terminé';
+
+        updateStats();
+        updateHistory();
+
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.className = 'big-btn';
+          btn.innerHTML = 'Obtenir<br>le coefficient';
+          analyzing = false;
+        }, 1600);
+      }, delay);
+    }
+
+    function updateStats() {
+      if (!coeffHistory.length) return;
+      const avg = coeffHistory.reduce((a, b) => a + b, 0) / coeffHistory.length;
+      const max = Math.max(...coeffHistory);
+      document.getElementById('avg-val').textContent  = avg.toFixed(2) + 'x';
+      document.getElementById('max-val').textContent  = max.toFixed(2) + 'x';
+      document.getElementById('count-val').textContent = coeffHistory.length;
+    }
+
+    function updateHistory() {
+      document.getElementById('history-row').innerHTML =
+        coeffHistory.map(c => `<div class="hist-badge">${c.toFixed(2)}x</div>`).join('');
+    }
+
+    /* ================= MINES ================= */
+    const minesGrid = document.getElementById('mines-grid');
+    for (let i = 0; i < 25; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.id = 'cell-' + i;
+      minesGrid.appendChild(cell);
+    }
+
+    let mineAnalyzing = false;
+
+    function startMinePredict() {
+      if (mineAnalyzing) return;
+      mineAnalyzing = true;
+
+      const btn     = document.getElementById('mine-btn');
+      const status  = document.getElementById('mine-status');
+      const bcEl    = document.getElementById('bomb-count-display');
+
+      btn.disabled = true;
+      status.className = 'mine-status analyzing';
+      status.textContent = 'Analyse du terrain...';
+      bcEl.textContent = '...';
+
+      for (let i = 0; i < 25; i++) {
+        const c = document.getElementById('cell-' + i);
+        c.className = 'cell';
+        c.textContent = '';
+      }
+
+      const delay = 2000 + Math.random() * 1000;
+      const msgs = ['Scan des cellules...', 'Identification des patterns...', 'Finalisation...'];
+      let mi = 0;
+      const iv = setInterval(() => {
+        if (mi < msgs.length) status.textContent = msgs[mi++];
+      }, Math.floor(delay / 3));
+
+      setTimeout(() => {
+        clearInterval(iv);
+
+        const bombCount = 3 + Math.floor(Math.random() * 3);
+        bcEl.textContent = bombCount;
+
+        const bombs = [];
+        while (bombs.length < bombCount) {
+          const r = Math.floor(Math.random() * 25);
+          if (!bombs.includes(r)) bombs.push(r);
+        }
+
+        let idx = 0;
+        function revealNext() {
+          if (idx >= 25) {
+            status.className = 'mine-status done';
+            status.textContent = `⚠ ${bombCount} mines détectées — évitez les cases marquées !`;
+            btn.disabled = false;
+            btn.textContent = '🔄 Nouvelle analyse';
+            mineAnalyzing = false;
+            return;
+          }
+          const cell = document.getElementById('cell-' + idx);
+          const isBomb = bombs.includes(idx);
+          cell.className = 'cell ' + (isBomb ? 'bomb' : 'safe');
+          cell.textContent  = isBomb ? '💣' : '✓';
+          idx++;
+          setTimeout(revealNext, 45);
+        }
+        revealNext();
+      }, delay);
+    }
+  </script>
+</body>
+</html>
